@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 248" role="img" aria-label="GCash logo">
+  <rect width="680" height="248" fill="#f3f4f6"/>
+  <circle cx="94" cy="124" r="66" fill="none" stroke="#2f80ed" stroke-width="20"/>
+  <path d="M126 70c-9-9-20-13-32-13-37 0-67 30-67 67s30 67 67 67c18 0 35-7 47-20" fill="none" stroke="#2f80ed" stroke-width="16" stroke-linecap="round"/>
+  <path d="M77 116h32v-16H61v48h16z" fill="#0f3dbd"/>
+  <path d="M127 123c0 18 14 32 32 32" fill="none" stroke="#7eb6ff" stroke-width="16" stroke-linecap="round"/>
+  <path d="M127 125c0-18 14-32 32-32" fill="none" stroke="#7eb6ff" stroke-width="16" stroke-linecap="round"/>
+  <text x="214" y="154" font-family="Arial, Helvetica, sans-serif" font-size="112" font-weight="700" fill="#0f3dbd">GCash</text>
+</svg>
