@@ -886,6 +886,13 @@
             // console.log(response, 'response');
 
             const selector = $('#invoicePreviewModal');
+            const safeText = (value, fallback = '') => {
+                if (value === null || value === undefined) {
+                    return fallback;
+                }
+                const text = String(value).trim();
+                return (text === '' || text.toLowerCase() === 'null') ? fallback : text;
+            };
             selector.modal('show')
             let invoicePrintUrl = $('#invoicePrint').val();
             let invoicePayUrl = $('#invoicePayUrl').val();
@@ -915,10 +922,14 @@
             }
             selector.find('.invoiceStatus').html(status)
 
-            selector.find('.tenantName').html(response.data.tenant.first_name + ' ' + response.data.tenant.last_name)
-            selector.find('.tenantEmail').html(response.data.tenant.email)
-            selector.find('.propertyName').html(response.data.tenant.property_name)
-            selector.find('.unitName').html(response.data.tenant.unit_name)
+            const tenantFirstName = safeText(response.data.tenant?.first_name);
+            const tenantLastName = safeText(response.data.tenant?.last_name);
+            const tenantFullName = `${tenantFirstName} ${tenantLastName}`.trim();
+
+            selector.find('.tenantName').html(tenantFullName || '{{ __('N/A') }}')
+            selector.find('.tenantEmail').html(safeText(response.data.tenant?.email, '{{ __('N/A') }}'))
+            selector.find('.propertyName').html(safeText(response.data.tenant?.property_name, '{{ __('N/A') }}'))
+            selector.find('.unitName').html(safeText(response.data.tenant?.unit_name, '{{ __('N/A') }}'))
 
             var html = '';
             Object.entries(response.data.items).forEach((item) => {
@@ -937,10 +948,13 @@
                     </tr>`;
             });
             selector.find('#invoiceItems').html(html);
-            var owner_html = '<h5>'+response.data.owner.print_name+'</h5>' +
-                ' <h6>'+response.data.owner.print_address+'</h6>' +
-                ' <small>'+response.data.owner.print_contact+'</small>';
-            selector.find('.invoice-address').html(owner_html);
+            const ownerPrintName = safeText(response.data.owner?.print_name, '{{ getOption('app_name') }}');
+            const ownerPrintAddress = safeText(response.data.owner?.print_address, '{{ getOption('app_location') }}');
+            const ownerPrintContact = safeText(response.data.owner?.print_contact, '{{ getOption('app_contact_number') }}');
+            var owner_html = '<h5>' + ownerPrintName + '</h5>' +
+                ' <h6>' + ownerPrintAddress + '</h6>' +
+                ' <small>' + ownerPrintContact + '</small>';
+            selector.find('.invoice-address-part-right .invoice-address').html(owner_html);
             selector.find('.total').html(currencyPrice(Number(response.data.invoice.amount) + Number(response.data.invoice.late_fee)));
             if (response.data.invoice.late_fee > 0) {
                 selector.find('.late_fee').html(currencyPrice(Number(response.data.invoice.late_fee)));

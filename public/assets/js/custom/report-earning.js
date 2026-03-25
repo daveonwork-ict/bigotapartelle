@@ -52,8 +52,8 @@ var dt = $('#allReportEarningDataTable').DataTable({
     }
     ],
     columnDefs: [
-        { className: "text-center", targets: [1, 2, 3, 4, 5] },
-        { className: "text-end", targets: [6] }
+        { className: "text-center", targets: [1, 2, 3, 4, 5, 6] },
+        { className: "text-end", targets: [7] }
     ],
     footerCallback: function (row, data, start, end, display) {
         var api = this.api();
@@ -77,16 +77,17 @@ var dt = $('#allReportEarningDataTable').DataTable({
         var allTotalText = $('#allTotal').val();
         var pageTotalText = $('#pageTotal').val();
 
-        $(api.column(4).footer()).html(allTotalText + ' : ' + currencyPrice(api.ajax.json().total) + ' (Tax : ' + currencyPrice(api.ajax.json().tax_amount) + ')');
-        $(api.column(5).footer()).html(pageTotalText + ' : ' + currencyPrice(totalTaxAmount));
-        $(api.column(6).footer()).html(pageTotalText  + ' : ' + currencyPrice(totalAmount));
+        $(api.column(5).footer()).html(allTotalText + ' : ' + currencyPrice(api.ajax.json().total) + ' (Tax : ' + currencyPrice(api.ajax.json().tax_amount) + ')');
+        $(api.column(6).footer()).html(pageTotalText + ' : ' + currencyPrice(totalTaxAmount));
+        $(api.column(7).footer()).html(pageTotalText  + ' : ' + currencyPrice(totalAmount));
     },
     columns: [
         { "data": 'DT_RowIndex', "name": 'DT_RowIndex', orderable: false, searchable: false, },
         { "data": "invoice", "name": "invoices.invoice_no" },
         { "data": "property", "name": "properties.name" },
         { "data": "unit", "name": "property_units.unit_name" },
-        { "data": "date", "name": "invoices.created_at" },
+        { "data": "date", "name": "orders.created_at" },
+        { "data": "gateway", "name": "gateways.title" },
         { "data": "tax_amount", "name": "invoices.tax_amount" },
         { "data": "amount", "name": "invoices.amount" }
     ]

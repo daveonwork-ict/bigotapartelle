@@ -19,9 +19,12 @@ class ReportService
         $invoice = Invoice::query()
             ->join('properties', 'invoices.property_id', '=', 'properties.id')
             ->join('property_units', 'invoices.property_unit_id', '=', 'property_units.id')
-            ->select('invoices.name', 'invoices.invoice_no', 'invoices.amount', 'invoices.tax_amount', 'invoices.created_at', 'properties.name as property_name', 'property_units.unit_name')
+            ->join('orders', 'invoices.order_id', '=', 'orders.id')
+            ->leftJoin('gateways', 'orders.gateway_id', '=', 'gateways.id')
+            ->select('invoices.name', 'invoices.invoice_no', 'invoices.amount', 'invoices.tax_amount', 'orders.created_at as paid_at', 'orders.bank_name', 'gateways.title as gateway_title', 'properties.name as property_name', 'property_units.unit_name')
             ->where('invoices.owner_user_id', getOwnerUserId())
-            ->where('invoices.status', INVOICE_STATUS_PAID);
+            ->where('invoices.status', INVOICE_STATUS_PAID)
+            ->where('orders.payment_status', ORDER_PAYMENT_STATUS_PAID);
 
         if ($request['property_id'] != null) {
             $invoice->where('invoices.property_id', $request['property_id']);
@@ -34,7 +37,7 @@ class ReportService
         if ($request['start_date'] != null && $request['end_date'] != null) {
             $startDate = date('Y-m-d H:i:s', strtotime($request['start_date']));
             $endDate = date('Y-m-d H:i:s', strtotime($request['end_date'] . ' 23:59:59'));
-            $invoice->whereBetween('invoices.created_at', [$startDate, $endDate]);
+            $invoice->whereBetween('orders.created_at', [$startDate, $endDate]);
         }
 
         return datatables($invoice)
@@ -49,7 +52,10 @@ class ReportService
                 return $invoice->unit_name;
             })
             ->addColumn('date', function ($item) {
-                return $item->created_at->format('Y-m-d');
+                return date('Y-m-d', strtotime($item->paid_at));
+            })
+            ->addColumn('gateway', function ($invoice) {
+                return $invoice->gateway_title ?? $invoice->bank_name ?? __('N/A');
             })
             ->addColumn('tax_amount', function ($invoice) {
                 return currencyPrice($invoice->tax_amount);
@@ -57,26 +63,29 @@ class ReportService
             ->addColumn('amount', function ($invoice) {
                 return currencyPrice($invoice->amount);
             })
-            ->with('total', $invoice->sum('amount'))
-            ->with('tax_amount', $invoice->sum('tax_amount'))
-            ->rawColumns(['invoice', 'property', 'unit', 'date', 'tax_amount', 'amount'])
+            ->with('total', $invoice->sum('invoices.amount'))
+            ->with('tax_amount', $invoice->sum('invoices.tax_amount'))
+            ->rawColumns(['invoice', 'property', 'unit', 'date', 'gateway', 'tax_amount', 'amount'])
             ->make(true);
     }
 
     public function lossProfitByMonth()
     {
-        $invoices = Invoice::query()
+        $incomes = DB::table('orders')
+            ->join('invoices', 'orders.invoice_id', '=', 'invoices.id')
             ->select(
-                DB::raw('sum(invoices.amount) as `income`'),
-                DB::raw("DATE_FORMAT(invoices.due_date,'%Y-%m') as month"),
+                DB::raw('sum(orders.amount) as `income`'),
+                DB::raw("DATE_FORMAT(orders.created_at,'%Y-%m') as month"),
             )
-            ->groupBy(DB::raw('YEAR(invoices.due_date),MONTH(invoices.due_date)'))
-            ->where('invoices.status', INVOICE_STATUS_PAID)
+            ->whereNull('orders.deleted_at')
+            ->where('orders.payment_status', ORDER_PAYMENT_STATUS_PAID)
+            ->where('invoices.owner_user_id', getOwnerUserId())
+            ->groupBy(DB::raw('YEAR(orders.created_at),MONTH(orders.created_at)'))
             ->get();
 
         $maxInvDate = '2000-12';
         $minInvDate = '2034-01';
-        foreach ($invoices as $invoice) {
+        foreach ($incomes as $invoice) {
             if ($invoice->month > $maxInvDate) {
                 $maxInvDate = $invoice->month;
             }
@@ -89,6 +98,7 @@ class ReportService
                 DB::raw('sum(total_amount) as `expense`'),
                 DB::raw("DATE_FORMAT(created_at,'%Y-%m') as month"),
             )
+            ->where('expenses.owner_user_id', getOwnerUserId())
             ->groupBy(DB::raw('YEAR(created_at),MONTH(created_at)'))
             ->get();
 
@@ -114,7 +124,7 @@ class ReportService
             ];
             $currentMonth = date('Y-m', strtotime("+1 months", strtotime($currentMonth)));
         }
-        foreach ($invoices as $invoice) {
+        foreach ($incomes as $invoice) {
             $data[$invoice->month]['income'] = $invoice->income;
         }
         foreach ($expenses as $invoice) {
