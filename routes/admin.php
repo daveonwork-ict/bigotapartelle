@@ -3,6 +3,7 @@
 use App\Http\Controllers\AddonUpdateController;
 use App\Http\Controllers\Admin\CurrencyController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\FrontendController;
 use App\Http\Controllers\Admin\LanguageController;
 use App\Http\Controllers\Admin\MailController;
 use App\Http\Controllers\Admin\OwnerController;
@@ -59,6 +60,59 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['auth', 'a
         Route::get('storage-link', [SettingController::class, 'storageLink']);
         Route::get('migrate-seed', [SettingController::class, 'migrateSeed']);
         Route::get('cache-clear', [SettingController::class, 'cacheClear']);
+    });
+
+    Route::group(['prefix' => 'home-setting', 'as' => 'home-setting.'], function () {
+        Route::get('section', [FrontendController::class, 'sectionSetting'])->name('section');
+    });
+
+    Route::group(['prefix' => 'feature', 'as' => 'feature.'], function () {
+        Route::get('/', [FrontendController::class, 'featureIndex'])->name('index');
+        Route::post('store', [FrontendController::class, 'featureStore'])->name('store')->middleware('isDemo');
+        Route::get('get-info', [FrontendController::class, 'featureGetInfo'])->name('get.info');
+        Route::delete('destroy/{id}', [FrontendController::class, 'featureDestroy'])->name('destroy')->middleware('isDemo');
+    });
+
+    Route::group(['prefix' => 'how-it-work', 'as' => 'how-it-work.'], function () {
+        Route::get('/', [FrontendController::class, 'howItWorkIndex'])->name('index');
+        Route::post('store', [FrontendController::class, 'howItWorkStore'])->name('store')->middleware('isDemo');
+        Route::get('get-info', [FrontendController::class, 'howItWorkGetInfo'])->name('get.info');
+        Route::delete('destroy/{id}', [FrontendController::class, 'howItWorkDestroy'])->name('destroy')->middleware('isDemo');
+    });
+
+    Route::group(['prefix' => 'core-page', 'as' => 'core-page.'], function () {
+        Route::get('/', [FrontendController::class, 'corePageIndex'])->name('index');
+        Route::post('store', [FrontendController::class, 'corePageStore'])->name('store')->middleware('isDemo');
+        Route::get('get-info', [FrontendController::class, 'corePageGetInfo'])->name('get.info');
+        Route::delete('destroy/{id}', [FrontendController::class, 'corePageDestroy'])->name('destroy')->middleware('isDemo');
+    });
+
+    Route::group(['prefix' => 'testimonials', 'as' => 'testimonials.'], function () {
+        Route::get('/', [FrontendController::class, 'testimonialsIndex'])->name('index');
+        Route::post('store', [FrontendController::class, 'testimonialsStore'])->name('store')->middleware('isDemo');
+        Route::get('get-info', [FrontendController::class, 'testimonialsGetInfo'])->name('get.info');
+        Route::delete('destroy/{id}', [FrontendController::class, 'testimonialsDestroy'])->name('destroy')->middleware('isDemo');
+    });
+
+    Route::group(['prefix' => 'faq', 'as' => 'faq.'], function () {
+        Route::get('/', [FrontendController::class, 'faqIndex'])->name('index');
+        Route::post('store', [FrontendController::class, 'faqStore'])->name('store')->middleware('isDemo');
+        Route::get('get-info', [FrontendController::class, 'faqGetInfo'])->name('get.info');
+        Route::delete('destroy/{id}', [FrontendController::class, 'faqDestroy'])->name('destroy')->middleware('isDemo');
+    });
+
+    Route::group(['prefix' => 'blogs', 'as' => 'blogs.'], function () {
+        Route::get('/', [FrontendController::class, 'blogIndex'])->name('index');
+        Route::post('store', [FrontendController::class, 'blogStore'])->name('store')->middleware('isDemo');
+        Route::get('get-info', [FrontendController::class, 'blogGetInfo'])->name('get.info');
+        Route::delete('destroy/{id}', [FrontendController::class, 'blogDestroy'])->name('destroy')->middleware('isDemo');
+
+        Route::group(['prefix' => 'categories', 'as' => 'categories.'], function () {
+            Route::get('/', [FrontendController::class, 'blogCategoryIndex'])->name('index');
+            Route::post('store', [FrontendController::class, 'blogCategoryStore'])->name('store')->middleware('isDemo');
+            Route::get('get-info', [FrontendController::class, 'blogCategoryGetInfo'])->name('get.info');
+            Route::delete('destroy/{id}', [FrontendController::class, 'blogCategoryDestroy'])->name('destroy')->middleware('isDemo');
+        });
     });
 
     Route::group(['prefix' => 'mail', 'as' => 'mail.'], function () {

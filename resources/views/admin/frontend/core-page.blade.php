@@ -98,7 +98,7 @@
                                                                                     data-icon="ep:delete-filled"></span>
                                                                             </button>
                                                                             <form
-                                                                                action="{{ route('admin.how-it-work.destroy', [$corePage->id]) }}"
+                                                                                action="{{ route('admin.core-page.destroy', [$corePage->id]) }}"
                                                                                 method="post"
                                                                                 id="delete_row_form_{{ $corePage->id }}">
                                                                                 {{ method_field('DELETE') }}

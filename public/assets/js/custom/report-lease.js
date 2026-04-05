@@ -1,3 +1,15 @@
+function stripHtml(data) {
+    return $('<div>').html(data).text().replace(/\s+/g, ' ').trim();
+}
+
+function getLeaseReportMessage() {
+    var summary = (dt && dt.ajax && dt.ajax.json()) ? dt.ajax.json() : {};
+    return [
+        'Generated on: ' + new Date().toLocaleString(),
+        'Total Leases: ' + (summary.lease_count || 0)
+    ].join('\n');
+}
+
 var dt = $('#leaseReportDataTable').DataTable({
     processing: true,
     serverSide: true,
@@ -20,18 +32,33 @@ var dt = $('#leaseReportDataTable').DataTable({
         }
     },
     dom: '<"row"<"col-sm-4"l><"col-sm-4"B><"col-sm-4"f>>tr<"bottom"<"row"<"col-sm-6"i><"col-sm-6"p>>><"clear">',
-    buttons: [{
-        extend: 'excel',
-        className: 'theme-btn theme-button1 default-hover-btn'
-    },
-    {
-        extend: 'pdf',
-        className: 'theme-btn theme-button1 default-hover-btn'
-    },
-    {
-        extend: 'copy',
-        className: 'theme-btn theme-button1 default-hover-btn'
-    }
+    buttons: [
+        {
+            extend: 'excel',
+            className: 'theme-btn theme-button1 default-hover-btn',
+            title: 'Lease Report',
+            filename: 'lease-report-' + new Date().toISOString().slice(0, 10),
+            messageTop: getLeaseReportMessage,
+            footer: true,
+            exportOptions: { columns: [1, 2, 3, 4, 5], format: { body: function (data) { return stripHtml(data); } } }
+        },
+        {
+            extend: 'pdf',
+            className: 'theme-btn theme-button1 default-hover-btn',
+            title: 'Lease Report',
+            filename: 'lease-report-' + new Date().toISOString().slice(0, 10),
+            messageTop: getLeaseReportMessage,
+            footer: true,
+            exportOptions: { columns: [1, 2, 3, 4, 5], format: { body: function (data) { return stripHtml(data); } } }
+        },
+        {
+            extend: 'copy',
+            className: 'theme-btn theme-button1 default-hover-btn',
+            title: 'Lease Report',
+            messageTop: getLeaseReportMessage,
+            footer: true,
+            exportOptions: { columns: [1, 2, 3, 4, 5], format: { body: function (data) { return stripHtml(data); } } }
+        }
     ],
     columnDefs: [
         { className: "text-center", targets: [1, 2, 3, 4] },

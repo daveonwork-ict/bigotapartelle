@@ -42,6 +42,14 @@
                                 data-icon="icon-park-outline:setting-laptop"></span>{{ __('Frontend Setting') }}
                         </a>
                     </li>
+                @elseif (isAddonInstalled('PROTYLISTING') > 0)
+                    <li>
+                        <a href="{{ route('admin.setting.frontend.setting') }}"
+                            class="account-settings-menu-item {{ @$subFrontendSettingActiveClass }}">
+                            <span class="iconify"
+                                data-icon="icon-park-outline:setting-laptop"></span>{{ __('Frontend Setting') }}
+                        </a>
+                    </li>
                 @endif
                 <li>
                     <a href="{{ route('admin.setting.smtp.setting') }}"
@@ -108,7 +116,7 @@
                         <span class="iconify" data-icon="carbon:batch-job"></span>{{ __('Cron Setting') }}
                     </a>
                 </li>
-                @if (isAddonInstalled('PROTYSAAS') > 1)
+                @if (isAddonInstalled('PROTYSAAS') > 1 || isAddonInstalled('PROTYLISTING') > 0)
                     <li class="mt-25">
                         <b>{{ __('Landing Page Setting') }}</b>
                     </li>

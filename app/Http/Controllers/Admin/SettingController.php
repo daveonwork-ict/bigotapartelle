@@ -166,7 +166,7 @@ class SettingController extends Controller
 
     public function frontendSetting()
     {
-        if (isAddonInstalled('PROTYSAAS') < 1) {
+        if (isAddonInstalled('PROTYSAAS') < 1 && isAddonInstalled('PROTYLISTING') < 1) {
             abort(404);
         }
         $data['pageTitle'] = __("Frontend Setting");

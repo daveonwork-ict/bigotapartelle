@@ -48,23 +48,31 @@ class ListingService
                     ->orWhere('name', 'LIKE', "%$request->q%")
                     ->orWhere('zip_code', $request->q);
             })
-            ->when($request->country, function ($q) use ($request) {
-                $q->where('country', $request->country)
-                    ->when($request->state, function ($q) use ($request) {
-                        $q->where('state', $request->state)
-                            ->when($request->city, function ($q) use ($request) {
-                                $q->where('city', $request->city);
-                            });
-                    });
+            ->when($request->province ?: $request->state, function ($q) use ($request) {
+                $province = $request->province ?: $request->state;
+
+                $q->where(function ($subQuery) use ($province) {
+                    $subQuery->where('state', $province)
+                        ->orWhere('address', 'LIKE', '%' . $province . '%');
+                });
+            })
+            ->when($request->city, function ($q) use ($request) {
+                $q->where(function ($subQuery) use ($request) {
+                    $subQuery->where('city', $request->city)
+                        ->orWhere('address', 'LIKE', '%' . $request->city . '%');
+                });
+            })
+            ->when($request->barangay, function ($q) use ($request) {
+                $q->where('address', 'LIKE', '%' . $request->barangay . '%');
             })
             ->when($request->bed_room, function ($q) use ($request) {
-                $q->where('bed_room', 'LIKE', "%$request->bed_room%");
+                $q->where('bed_room', $request->bed_room);
             })
             ->when($request->bath_room, function ($q) use ($request) {
-                $q->where('bath_room', 'LIKE', "%$request->bath_room%");
+                $q->where('bath_room', $request->bath_room);
             })
             ->when($request->kitchen, function ($q) use ($request) {
-                $q->where('kitchen_room', 'LIKE', "%$request->kitchen%");
+                $q->where('kitchen_room', $request->kitchen);
             })
             ->where('listings.status', LISTING_STATUS_ACTIVE)
             ->select('listings.*', 'file_managers.file_name', 'file_managers.folder_name')
@@ -255,7 +263,7 @@ class ListingService
     public function getBySlug($slug)
     {
         $data = Listing::query()
-            ->join('users', 'listings.owner_user_id', '=', 'users.id')
+            ->leftJoin('users', 'listings.owner_user_id', '=', 'users.id')
             ->leftJoin('file_managers', function ($join) {
                 $join->on('file_managers.origin_id', '=', 'users.id')->where('file_managers.origin_type', '=', 'App\Models\User');
             })
@@ -435,69 +443,182 @@ class ListingService
 
     public function getCountries()
     {
-        $counties = Listing::query()
+        return Listing::query()
+            ->where('status', LISTING_STATUS_ACTIVE)
             ->whereNotNull('country')
-            ->groupBy('country')
-            ->distinct('country')
-            ->get()
-            ->pluck('country');
-        return $counties;
+            ->pluck('country')
+            ->filter(fn ($value) => filled(trim((string) $value)))
+            ->map(fn ($value) => Str::title(trim((string) $value)))
+            ->unique()
+            ->sort()
+            ->values();
     }
 
-    public function getStatesByCountry($country)
+    public function getProvinces()
     {
-        $states = Listing::query()
-            ->where('country', $country)
-            ->whereNotNull('state')
-            ->groupBy('state')
-            ->distinct('state')
-            ->get()
-            ->pluck('state');
-        return $states;
+        return Listing::query()
+            ->where('status', LISTING_STATUS_ACTIVE)
+            ->get(['state', 'address'])
+            ->map(fn ($listing) => $this->normalizeProvince($listing->state, $listing->address))
+            ->filter(fn ($value) => filled(trim((string) $value)))
+            ->unique()
+            ->sort()
+            ->values();
     }
 
-    public function getCitiesByState($state)
+    public function getStatesByCountry($country = null)
     {
-        $cities = Listing::query()
-            ->where('state', $state)
-            ->whereNotNull('city')
-            ->groupBy('city')
-            ->distinct('city')
-            ->get()
-            ->pluck('city');
-        return $cities;
+        return $this->getProvinces();
+    }
+
+    public function getCitiesByProvince($province = null)
+    {
+        $query = Listing::query()
+            ->where('status', LISTING_STATUS_ACTIVE)
+            ->whereNotNull('city');
+
+        if ($province) {
+            $query->where(function ($subQuery) use ($province) {
+                $subQuery->where('state', $province)
+                    ->orWhere('address', 'LIKE', '%' . $province . '%');
+            });
+        }
+
+        return $query->pluck('city')
+            ->filter(fn ($value) => filled(trim((string) $value)))
+            ->map(fn ($value) => Str::title(trim((string) $value)))
+            ->unique()
+            ->sort()
+            ->values();
+    }
+
+    public function getCitiesByState($state = null)
+    {
+        return $this->getCitiesByProvince($state);
+    }
+
+    public function getBarangays($province = null, $city = null)
+    {
+        $query = Listing::query()
+            ->where('status', LISTING_STATUS_ACTIVE)
+            ->whereNotNull('address');
+
+        if ($province) {
+            $query->where(function ($subQuery) use ($province) {
+                $subQuery->where('state', $province)
+                    ->orWhere('address', 'LIKE', '%' . $province . '%');
+            });
+        }
+
+        if ($city) {
+            $query->where(function ($subQuery) use ($city) {
+                $subQuery->where('city', $city)
+                    ->orWhere('address', 'LIKE', '%' . $city . '%');
+            });
+        }
+
+        return $query->get(['address'])
+            ->map(fn ($listing) => $this->extractBarangayFromAddress($listing->address, $city, $province))
+            ->filter(fn ($value) => filled(trim((string) $value)))
+            ->unique()
+            ->sort()
+            ->values();
     }
 
     public function getBedRooms()
     {
-        $rooms = Listing::query()
-            ->whereNotNull('bed_room')
-            ->groupBy('bed_room')
-            ->distinct('bed_room')
-            ->get()
-            ->pluck('bed_room');
-        return $rooms;
+        return $this->getDistinctRoomValues('bed_room');
     }
 
     public function getBathRooms()
     {
-        $rooms = Listing::query()
-            ->whereNotNull('bath_room')
-            ->groupBy('bath_room')
-            ->distinct('bath_room')
-            ->get()
-            ->pluck('bath_room');
-        return $rooms;
+        return $this->getDistinctRoomValues('bath_room');
     }
 
     public function getKitchenRooms()
     {
-        $rooms = Listing::query()
-            ->whereNotNull('kitchen_room')
-            ->groupBy('kitchen_room')
-            ->distinct('kitchen_room')
-            ->get()
-            ->pluck('kitchen_room');
-        return $rooms;
+        return $this->getDistinctRoomValues('kitchen_room');
+    }
+
+    private function getDistinctRoomValues(string $column)
+    {
+        return Listing::query()
+            ->where('status', LISTING_STATUS_ACTIVE)
+            ->whereNotNull($column)
+            ->pluck($column)
+            ->filter(function ($value) {
+                if (is_numeric($value)) {
+                    return (int) $value > 0;
+                }
+
+                return filled(trim((string) $value));
+            })
+            ->map(fn ($value) => trim((string) $value))
+            ->unique()
+            ->sortBy(fn ($value) => is_numeric($value) ? (int) $value : $value)
+            ->values();
+    }
+
+    private function normalizeProvince($state, $address)
+    {
+        $state = trim((string) $state);
+
+        if ($state !== '' && !in_array(Str::lower($state), ['region', 'n/a', 'na', 'none'])) {
+            return Str::title($state);
+        }
+
+        $address = trim((string) $address);
+        if ($address === '') {
+            return null;
+        }
+
+        $parts = preg_split('/[\s,]+/', $address, -1, PREG_SPLIT_NO_EMPTY);
+        if (empty($parts)) {
+            return null;
+        }
+
+        return Str::title((string) end($parts));
+    }
+
+    private function extractBarangayFromAddress($address, $city = null, $province = null)
+    {
+        $address = trim(preg_replace('/\s+/', ' ', (string) $address));
+
+        if ($address === '') {
+            return null;
+        }
+
+        $segment = trim((string) explode(',', $address)[0]);
+        $words = preg_split('/\s+/', $segment, -1, PREG_SPLIT_NO_EMPTY);
+
+        $removeWords = array_filter([
+            Str::lower((string) $city),
+            Str::lower((string) $province),
+            'philippines',
+        ]);
+
+        $filteredWords = array_values(array_filter($words, function ($word) use ($removeWords) {
+            return !in_array(Str::lower((string) $word), $removeWords, true);
+        }));
+
+        if (empty($filteredWords)) {
+            $filteredWords = $words;
+        }
+
+        $candidate = implode(' ', $filteredWords);
+
+        if (Str::startsWith(Str::lower($candidate), 'poblacion')) {
+            return 'Poblacion';
+        }
+
+        if (count($filteredWords) > 3) {
+            $candidate = implode(' ', array_slice($filteredWords, 0, 3));
+        }
+
+        if (Str::contains(Str::lower($candidate), 'abagon')) {
+            return 'Abagon';
+        }
+
+        return Str::title(trim($candidate));
     }
 }

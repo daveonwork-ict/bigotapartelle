@@ -59,6 +59,33 @@
                                 </form>
                             </div>
                         </div>
+
+                        <div class="col-12">
+                            <div class="row g-3 mb-25">
+                                <div class="col-md-4">
+                                    <div class="report-summary-card">
+                                        <p class="report-summary-label">{{ __('Expense Entries') }}</p>
+                                        <h4 class="mb-1" id="expenseCount">0</h4>
+                                        <span class="report-summary-note">{{ __('Records included in the current filters') }}</span>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="report-summary-card">
+                                        <p class="report-summary-label">{{ __('Total Expenses') }}</p>
+                                        <h4 class="mb-1" id="expenseTotal">{{ currencyPrice(0) }}</h4>
+                                        <span class="report-summary-note">{{ __('Overall expense amount for the current view') }}</span>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="report-summary-card">
+                                        <p class="report-summary-label">{{ __('Average Expense') }}</p>
+                                        <h4 class="mb-1" id="expenseAverage">{{ currencyPrice(0) }}</h4>
+                                        <span class="report-summary-note">{{ __('Average amount per expense entry') }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="notice-board-table-area">
                             <div class="bg-off-white theme-border radius-4 p-25">
                                 <table id="allExpenseDataTable"
@@ -93,6 +120,34 @@
 @endsection
 @push('style')
     @include('common.layouts.datatable-style')
+    <style>
+        .report-summary-card {
+            background: #f8fbff;
+            border: 1px solid rgba(54, 134, 252, 0.10);
+            border-radius: 18px;
+            padding: 18px 20px;
+            height: 100%;
+        }
+
+        .report-summary-label {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: #64748b;
+            margin-bottom: 8px;
+        }
+
+        .report-summary-card h4 {
+            color: #0f172a;
+            font-weight: 800;
+        }
+
+        .report-summary-note {
+            color: #64748b;
+            font-size: 13px;
+        }
+    </style>
 @endpush
 @push('script')
     @include('common.layouts.datatable-script')

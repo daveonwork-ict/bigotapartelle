@@ -76,6 +76,57 @@
                 --button-hover-color: #0063E6;
             @endif
         }
+
+        body {
+            background: #f8fbff;
+        }
+
+        .public-site-header {
+            position: sticky;
+            top: 0;
+            z-index: 1030;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(54, 134, 252, 0.10);
+        }
+
+        .public-brand-badge {
+            width: 42px;
+            height: 42px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: #fff;
+            font-weight: 700;
+            box-shadow: 0 10px 24px rgba(54, 134, 252, 0.18);
+        }
+
+        .public-nav-link {
+            color: #0f172a;
+            font-weight: 500;
+            text-decoration: none;
+        }
+
+        .public-nav-link:hover,
+        .public-nav-link.active {
+            color: var(--primary-color);
+        }
+
+        .public-footer {
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+
+        .public-footer a {
+            color: #cbd5e1;
+            text-decoration: none;
+        }
+
+        .public-footer a:hover {
+            color: #fff;
+        }
     </style>
 </head>
 
@@ -86,7 +137,57 @@
         </div>
     @endif
 
+    <header class="public-site-header">
+        <div class="container py-3">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+                <a href="{{ route('frontend') }}" class="text-decoration-none d-flex align-items-center gap-2">
+                    <span class="public-brand-badge">BA</span>
+                    <div>
+                        <div class="fw-bold text-dark">{{ getOption('app_name', 'Bigot Apartelle') }}</div>
+                        <small class="text-muted">{{ __('Visitor Property Portal') }}</small>
+                    </div>
+                </a>
+
+                <nav class="d-flex align-items-center flex-wrap gap-3 gap-lg-4">
+                    <a href="{{ route('frontend') }}" class="public-nav-link {{ request()->routeIs('frontend') ? 'active' : '' }}">{{ __('Home') }}</a>
+                    <a href="{{ route('listings') }}" class="public-nav-link {{ request()->routeIs('listings') || request()->routeIs('listing.details') ? 'active' : '' }}">{{ __('Properties') }}</a>
+                    <a href="{{ route('about-us') }}" class="public-nav-link {{ request()->routeIs('about-us') ? 'active' : '' }}">{{ __('About') }}</a>
+                    <a href="{{ route('blog-list') }}" class="public-nav-link {{ request()->routeIs('blog-list') || request()->routeIs('blog-details') ? 'active' : '' }}">{{ __('Blog') }}</a>
+                    <a href="{{ route('contact-us') }}" class="public-nav-link {{ request()->routeIs('contact-us') ? 'active' : '' }}">{{ __('Contact') }}</a>
+                    <a href="{{ route('login') }}" class="theme-btn py-12 px-20">{{ __('Login') }}</a>
+                </nav>
+            </div>
+        </div>
+    </header>
+
     @yield('content')
+
+    <footer class="public-footer mt-5">
+        <div class="container py-5">
+            <div class="row g-4">
+                <div class="col-lg-5">
+                    <h4 class="text-white mb-2">{{ getOption('app_name', 'Bigot Apartelle') }}</h4>
+                    <p class="mb-0 text-light-emphasis">
+                        {{ __('A cleaner visitor experience for checking Gerona, Abagon, and other available apartelle listings online.') }}
+                    </p>
+                </div>
+                <div class="col-lg-3">
+                    <h6 class="text-white mb-3">{{ __('Quick Links') }}</h6>
+                    <div class="d-flex flex-column gap-2">
+                        <a href="{{ route('frontend') }}">{{ __('Home') }}</a>
+                        <a href="{{ route('listings') }}">{{ __('Properties') }}</a>
+                        <a href="{{ route('about-us') }}">{{ __('About Us') }}</a>
+                        <a href="{{ route('login') }}">{{ __('Login') }}</a>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <h6 class="text-white mb-3">{{ __('Need access?') }}</h6>
+                    <p class="mb-3 text-light-emphasis">{{ __('Owners and admins can sign in to manage listings and landing-page content.') }}</p>
+                    <a href="{{ route('login') }}" class="theme-btn py-12 px-20">{{ __('Go to Login') }}</a>
+                </div>
+            </div>
+        </div>
+    </footer>
 
     @if(session('payment_form_html'))
         <div id="virtualPaymentForm" style="display: none;">

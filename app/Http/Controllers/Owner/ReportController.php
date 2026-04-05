@@ -24,6 +24,13 @@ class ReportController extends Controller
             return $this->reportService->earning();
         }
         $data['properties'] = $this->propertyService->getAll();
+        $data['invoiceTypes'] = collect([
+            ['value' => 'rental', 'label' => __('Rental')],
+            ['value' => 'water', 'label' => __('Water')],
+            ['value' => 'electric', 'label' => __('Electric')],
+            ['value' => 'internet', 'label' => __('Internet')],
+            ['value' => 'other', 'label' => __('Other')],
+        ]);
         return view('owner.report.earning', $data);
     }
 

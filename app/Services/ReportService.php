@@ -9,6 +9,7 @@ use App\Models\MaintenanceRequest;
 use App\Models\Property;
 use App\Models\Tenant;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class ReportService
 {
@@ -16,12 +17,37 @@ class ReportService
     {
         $request = request()->all();
 
+        $invoiceTypeSummary = DB::table('invoice_items')
+            ->leftJoin('invoice_types', 'invoice_items.invoice_type_id', '=', 'invoice_types.id')
+            ->select(
+                'invoice_items.invoice_id',
+                DB::raw("GROUP_CONCAT(DISTINCT invoice_types.name ORDER BY invoice_types.name SEPARATOR ', ') as invoice_type_names"),
+                DB::raw('COUNT(invoice_items.id) as line_item_count')
+            )
+            ->groupBy('invoice_items.invoice_id');
+
         $invoice = Invoice::query()
             ->join('properties', 'invoices.property_id', '=', 'properties.id')
             ->join('property_units', 'invoices.property_unit_id', '=', 'property_units.id')
             ->join('orders', 'invoices.order_id', '=', 'orders.id')
             ->leftJoin('gateways', 'orders.gateway_id', '=', 'gateways.id')
-            ->select('invoices.name', 'invoices.invoice_no', 'invoices.amount', 'invoices.tax_amount', 'orders.created_at as paid_at', 'orders.bank_name', 'gateways.title as gateway_title', 'properties.name as property_name', 'property_units.unit_name')
+            ->leftJoinSub($invoiceTypeSummary, 'invoice_type_summary', function ($join) {
+                $join->on('invoice_type_summary.invoice_id', '=', 'invoices.id');
+            })
+            ->select(
+                'invoices.id',
+                'invoices.name',
+                'invoices.invoice_no',
+                'invoices.amount',
+                'invoices.tax_amount',
+                'orders.created_at as paid_at',
+                'orders.bank_name',
+                'gateways.title as gateway_title',
+                'properties.name as property_name',
+                'property_units.unit_name',
+                'invoice_type_summary.invoice_type_names',
+                'invoice_type_summary.line_item_count'
+            )
             ->where('invoices.owner_user_id', getOwnerUserId())
             ->where('invoices.status', INVOICE_STATUS_PAID)
             ->where('orders.payment_status', ORDER_PAYMENT_STATUS_PAID);
@@ -34,16 +60,84 @@ class ReportService
             $invoice->where('invoices.property_unit_id', $request['unit_id']);
         }
 
+        if (($request['invoice_type'] ?? null) != null) {
+            $selectedType = Str::lower(trim($request['invoice_type']));
+
+            $invoice->whereExists(function ($query) use ($selectedType) {
+                $query->select(DB::raw(1))
+                    ->from('invoice_items as invoice_item_filter')
+                    ->leftJoin('invoice_types as invoice_type_filter', 'invoice_item_filter.invoice_type_id', '=', 'invoice_type_filter.id')
+                    ->whereColumn('invoice_item_filter.invoice_id', 'invoices.id')
+                    ->where(function ($typeQuery) use ($selectedType) {
+                        if ($selectedType === 'rental') {
+                            $typeQuery->whereRaw('LOWER(invoice_type_filter.name) LIKE ?', ['%rent%']);
+                        } elseif ($selectedType === 'water') {
+                            $typeQuery->whereRaw('LOWER(invoice_type_filter.name) LIKE ?', ['%water%']);
+                        } elseif ($selectedType === 'electric') {
+                            $typeQuery->whereRaw('LOWER(invoice_type_filter.name) LIKE ?', ['%electric%']);
+                        } elseif ($selectedType === 'internet') {
+                            $typeQuery->whereRaw('LOWER(invoice_type_filter.name) LIKE ?', ['%internet%']);
+                        } else {
+                            $typeQuery->whereRaw('LOWER(COALESCE(invoice_type_filter.name, "")) NOT LIKE ?', ['%rent%'])
+                                ->whereRaw('LOWER(COALESCE(invoice_type_filter.name, "")) NOT LIKE ?', ['%water%'])
+                                ->whereRaw('LOWER(COALESCE(invoice_type_filter.name, "")) NOT LIKE ?', ['%electric%'])
+                                ->whereRaw('LOWER(COALESCE(invoice_type_filter.name, "")) NOT LIKE ?', ['%internet%']);
+                        }
+                    });
+            });
+        } elseif (($request['invoice_type_id'] ?? null) != null) {
+            $invoice->whereExists(function ($query) use ($request) {
+                $query->select(DB::raw(1))
+                    ->from('invoice_items as invoice_item_filter')
+                    ->whereColumn('invoice_item_filter.invoice_id', 'invoices.id')
+                    ->where('invoice_item_filter.invoice_type_id', $request['invoice_type_id']);
+            });
+        }
+
         if ($request['start_date'] != null && $request['end_date'] != null) {
             $startDate = date('Y-m-d H:i:s', strtotime($request['start_date']));
             $endDate = date('Y-m-d H:i:s', strtotime($request['end_date'] . ' 23:59:59'));
             $invoice->whereBetween('orders.created_at', [$startDate, $endDate]);
         }
 
+        $totalAmount = (clone $invoice)->sum('invoices.amount');
+        $totalTaxAmount = (clone $invoice)->sum('invoices.tax_amount');
+        $invoiceCount = (clone $invoice)->count('invoices.id');
+        $netTotal = $totalAmount - $totalTaxAmount;
+
         return datatables($invoice)
             ->addIndexColumn()
             ->addColumn('invoice', function ($invoice) {
-                return  $invoice->invoice_no;
+                $subTitle = $invoice->name && $invoice->name !== 'INV'
+                    ? '<p class="font-13 mb-0 text-muted">' . e($invoice->name) . '</p>'
+                    : '';
+
+                return '<div class="text-start"><h6 class="mb-0">' . e($invoice->invoice_no) . '</h6>' . $subTitle . '</div>';
+            })
+            ->addColumn('invoice_type', function ($invoice) {
+                $typeText = collect(explode(',', $invoice->invoice_type_names ?: __('Rental')))
+                    ->map(fn ($type) => trim($type))
+                    ->filter()
+                    ->map(function ($type) {
+                        $lowerType = Str::lower($type);
+
+                        return match (true) {
+                            Str::contains($lowerType, 'rent') => __('Rental'),
+                            Str::contains($lowerType, 'electric') => __('Electric'),
+                            Str::contains($lowerType, 'water') => __('Water'),
+                            Str::contains($lowerType, 'internet') => __('Internet'),
+                            default => Str::title($type),
+                        };
+                    })
+                    ->unique()
+                    ->implode(', ');
+
+                $itemCount = (int) ($invoice->line_item_count ?? 0);
+                $itemSummary = $itemCount > 0
+                    ? '<p class="font-13 mb-0 text-muted">' . $itemCount . ' ' . __('item(s)') . '</p>'
+                    : '';
+
+                return '<div class="text-start"><h6 class="mb-0">' . e($typeText ?: __('Rental')) . '</h6>' . $itemSummary . '</div>';
             })
             ->addColumn('property', function ($invoice) {
                 return $invoice->property_name;
@@ -52,7 +146,7 @@ class ReportService
                 return $invoice->unit_name;
             })
             ->addColumn('date', function ($item) {
-                return date('Y-m-d', strtotime($item->paid_at));
+                return date('Y-m-d h:i A', strtotime($item->paid_at));
             })
             ->addColumn('gateway', function ($invoice) {
                 return $invoice->gateway_title ?? $invoice->bank_name ?? __('N/A');
@@ -63,9 +157,11 @@ class ReportService
             ->addColumn('amount', function ($invoice) {
                 return currencyPrice($invoice->amount);
             })
-            ->with('total', $invoice->sum('invoices.amount'))
-            ->with('tax_amount', $invoice->sum('invoices.tax_amount'))
-            ->rawColumns(['invoice', 'property', 'unit', 'date', 'gateway', 'tax_amount', 'amount'])
+            ->with('total', round((float) $totalAmount, 2))
+            ->with('tax_amount', round((float) $totalTaxAmount, 2))
+            ->with('net_total', round((float) $netTotal, 2))
+            ->with('invoice_count', $invoiceCount)
+            ->rawColumns(['invoice', 'invoice_type', 'property', 'unit', 'date', 'gateway', 'tax_amount', 'amount'])
             ->make(true);
     }
 
@@ -140,7 +236,7 @@ class ReportService
             ->join('properties', 'expenses.property_id', '=', 'properties.id')
             ->join('property_units', 'expenses.property_unit_id', '=', 'property_units.id')
             ->where('expenses.owner_user_id', getOwnerUserId())
-            ->select('expenses.name',  'expenses.total_amount', 'expenses.created_at', 'properties.name as property_name', 'property_units.unit_name');
+            ->select('expenses.id', 'expenses.name', 'expenses.total_amount', 'expenses.created_at', 'properties.name as property_name', 'property_units.unit_name');
 
         if ($request['property_id'] != null) {
             $expenses->where('expenses.property_id', $request['property_id']);
@@ -156,10 +252,14 @@ class ReportService
             $expenses->whereBetween('expenses.created_at', [$startDate, $endDate]);
         }
 
+        $totalAmount = (clone $expenses)->sum('expenses.total_amount');
+        $expenseCount = (clone $expenses)->count('expenses.id');
+        $averageAmount = $expenseCount > 0 ? ($totalAmount / $expenseCount) : 0;
+
         return datatables($expenses)
             ->addIndexColumn()
             ->addColumn('name', function ($expense) {
-                return  $expense->name;
+                return $expense->name;
             })
             ->addColumn('property', function ($expense) {
                 return $expense->property_name;
@@ -173,7 +273,9 @@ class ReportService
             ->addColumn('amount', function ($expense) {
                 return currencyPrice($expense->total_amount);
             })
-            ->with('total', $expenses->sum('total_amount'))
+            ->with('total', round((float) $totalAmount, 2))
+            ->with('expense_count', $expenseCount)
+            ->with('average_amount', round((float) $averageAmount, 2))
             ->rawColumns(['name', 'property', 'unit', 'date', 'amount'])
             ->make(true);
     }
@@ -189,6 +291,7 @@ class ReportService
             ->where('tenants.owner_user_id', getOwnerUserId())
             ->select('tenants.*', 'users.first_name', 'users.last_name', 'properties.name as property_name', 'property_units.unit_name');
 
+        $leaseCount = (clone $tenants)->count('tenants.id');
 
         return datatables($tenants)
             ->addIndexColumn()
@@ -207,6 +310,7 @@ class ReportService
             ->addColumn('end_date', function ($item) {
                 return $item->lease_end_date;
             })
+            ->with('lease_count', $leaseCount)
             ->rawColumns(['name'])
             ->make(true);
     }
@@ -218,6 +322,12 @@ class ReportService
             ->selectRaw('properties.number_of_unit - (COUNT(tenants.id)) as available_unit,properties.*')
             ->groupBy('properties.id')
             ->where('properties.owner_user_id', getOwnerUserId());
+
+        $propertySummary = (clone $properties)->get();
+        $propertyCount = $propertySummary->count();
+        $totalUnits = $propertySummary->sum('number_of_unit');
+        $availableUnits = $propertySummary->sum('available_unit');
+        $occupiedUnits = $totalUnits - $availableUnits;
 
         return datatables($properties)
             ->addIndexColumn()
@@ -237,6 +347,10 @@ class ReportService
                 $turnOver = ($property->available_unit / $property->number_of_unit) * 100;
                 return $turnOver . '%';
             })
+            ->with('property_count', $propertyCount)
+            ->with('total_units', $totalUnits)
+            ->with('available_units', $availableUnits)
+            ->with('occupied_units', $occupiedUnits)
             ->rawColumns(['property_name', 'turn_over'])
             ->make(true);
     }
@@ -252,6 +366,9 @@ class ReportService
             ->whereNull('users.deleted_at')
             ->where('maintenance_requests.owner_user_id', getOwnerUserId())
             ->select('maintenance_requests.*', 'properties.name as property_name', 'maintenance_issues.name as issue_name', 'property_units.unit_name', 'users.first_name', 'users.last_name');
+
+        $maintenanceSummary = (clone $maintenance)->get();
+
         return datatables($maintenance)
             ->addIndexColumn()
             ->addColumn('tenant_name', function ($maintenance) {
@@ -266,6 +383,10 @@ class ReportService
                     return '<div class="status-btn status-btn-red font-13 radius-4">' . __('Pending') . '</div>';
                 }
             })
+            ->with('maintenance_count', $maintenanceSummary->count())
+            ->with('completed_count', $maintenanceSummary->where('status', MAINTENANCE_REQUEST_STATUS_COMPLETE)->count())
+            ->with('inprogress_count', $maintenanceSummary->where('status', MAINTENANCE_REQUEST_STATUS_INPROGRESS)->count())
+            ->with('pending_count', $maintenanceSummary->where('status', MAINTENANCE_REQUEST_STATUS_PENDING)->count())
             ->rawColumns(['status'])
             ->make(true);
     }
@@ -281,6 +402,14 @@ class ReportService
             ->leftJoin(DB::raw('(select tenant_id, SUM(amount) as due from invoices where status = 0 group By tenant_id) as inv_due'), ['inv_due.tenant_id' => 'tenants.id'])
             ->select(['tenants.*', 'inv_paid.paid', 'inv_due.due', 'users.first_name', 'users.last_name', 'users.contact_number', 'users.email', 'property_units.unit_name', 'properties.name as property_name'])
             ->where('tenants.owner_user_id', getOwnerUserId());
+
+        $tenantSummary = (clone $tenants)->get();
+        $paidTotal = $tenantSummary->sum(function ($tenant) {
+            return (float) ($tenant->paid ?? 0);
+        });
+        $dueTotal = $tenantSummary->sum(function ($tenant) {
+            return (float) ($tenant->due ?? 0);
+        });
 
         return datatables($tenants)
             ->addIndexColumn()
@@ -319,6 +448,10 @@ class ReportService
                 return $html;
             })
 
+            ->with('tenant_count', $tenantSummary->count())
+            ->with('active_count', $tenantSummary->where('status', TENANT_STATUS_ACTIVE)->count())
+            ->with('paid_total', round((float) $paidTotal, 2))
+            ->with('due_total', round((float) $dueTotal, 2))
             ->rawColumns(['name', 'property', 'status'])
             ->make(true);
     }
