@@ -105,10 +105,8 @@ class RouteServiceProvider extends ServiceProvider
                     ->group(base_path('routes/agreement.php'));
             }
 
-            if (isAddonInstalled('PROTYLISTING') > 0) {
-                Route::middleware(['web', 'tenancy', 'common', 'version.update', 'addon.update'])
-                    ->group(base_path('routes/listing.php'));
-            }
+            Route::middleware(['web', 'tenancy', 'common', 'version.update', 'addon.update'])
+                ->group(base_path('routes/listing.php'));
 
             Route::middleware(['web', 'tenancy', 'common', 'version.update', 'addon.update'])
                 ->group(base_path('routes/owner.php'));
