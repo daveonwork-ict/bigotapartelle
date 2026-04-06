@@ -19,7 +19,9 @@ class CommonMiddleware
     public function handle(Request $request, Closure $next)
     {
 
-        if (file_exists(storage_path('installed'))) {
+        $isInstalled = (bool) env('APP_INSTALLED', false) || file_exists(storage_path('installed'));
+
+        if ($isInstalled) {
             if (session()->has('local')) {
                 Carbon::setLocale(session()->get('local'));
                 App::setLocale(session()->get('local'));

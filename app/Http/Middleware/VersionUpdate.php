@@ -47,7 +47,9 @@ class VersionUpdate
         Artisan::call('cache:clear');
         Auth::logout();
 
-        if (!file_exists(storage_path('installed'))) {
+        $isInstalled = (bool) env('APP_INSTALLED', false) || file_exists(storage_path('installed'));
+
+        if (!$isInstalled) {
             return redirect()->to('/install');
         }
 
