@@ -791,7 +791,7 @@ if (!function_exists('getAddonCodeCurrentVersion')) {
         } elseif ($appCode == 'PROTYTENANCY') {
             return config('tenancy.PROTYTENANCY.current_version', 0);
         } elseif ($appCode == 'PROTYLISTING') {
-            return config('flutter.PROTYLISTING.current_version', 0);
+            return config('listing.PROTYLISTING.current_version', 0);
         }
     }
 }
