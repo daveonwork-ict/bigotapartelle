@@ -36,7 +36,7 @@ class CommonController extends Controller
             $data['advanceFeature'] = CorePage::where('status', ACTIVE)->orderByDesc('id')->take(4)->get();
             $data['latestBlogs'] = Blog::with('blogCategory')->where('status', ACTIVE)->orderByDesc('publish_date')->take(3)->get();
 
-            $preferredProperties = Listing::where('status', LISTING_STATUS_ACTIVE)
+            $preferredProperties = Listing::with('images')->where('status', LISTING_STATUS_ACTIVE)
                 ->where(function ($query) {
                     $query->where('name', 'LIKE', '%Gerona%')
                         ->orWhere('name', 'LIKE', '%Abagon%');
@@ -46,7 +46,7 @@ class CommonController extends Controller
 
             $data['properties'] = $preferredProperties->isNotEmpty()
                 ? $preferredProperties
-                : Listing::where('status', LISTING_STATUS_ACTIVE)->orderByDesc('id')->take(6)->get();
+                : Listing::with('images')->where('status', LISTING_STATUS_ACTIVE)->orderByDesc('id')->take(6)->get();
 
             return view('saas.frontend.home', $data);
         }

@@ -86,8 +86,13 @@
 
                                 @foreach ($properties->take(2) as $property)
                                     <div class="showcase-property-item d-flex gap-3 align-items-center">
-                                        <img
-                                            src="{{ !empty($property->folder_name) && !empty($property->file_name) ? assetUrl($property->folder_name . '/' . $property->file_name) : asset('assets/images/no-image.jpg') }}"
+                                        @php
+                                            $propertyImage = $property->images?->first();
+                                            $propertyImagePath = $propertyImage && !empty($propertyImage->folder_name) && !empty($propertyImage->file_name)
+                                                ? ($propertyImage->folder_name . '/' . $propertyImage->file_name)
+                                                : (!empty($property->folder_name) && !empty($property->file_name) ? ($property->folder_name . '/' . $property->file_name) : null);
+                                        @endphp
+                                        <img src="{{ $propertyImagePath ? assetUrl($propertyImagePath) : asset('assets/images/no-image.jpg') }}"
                                             alt="{{ $property->name }}">
                                         <div class="flex-grow-1">
                                             <h6 class="mb-1 text-white">{{ $property->name }}</h6>
@@ -131,7 +136,13 @@
                     <div class="col-md-6 col-xl-4">
                         <div class="property-showcase-card card border-0 h-100">
                             <div class="property-image-wrap position-relative">
-                                <img src="{{ !empty($property->folder_name) && !empty($property->file_name) ? assetUrl($property->folder_name . '/' . $property->file_name) : asset('assets/images/no-image.jpg') }}"
+                                @php
+                                    $propertyImage = $property->images?->first();
+                                    $propertyImagePath = $propertyImage && !empty($propertyImage->folder_name) && !empty($propertyImage->file_name)
+                                        ? ($propertyImage->folder_name . '/' . $propertyImage->file_name)
+                                        : (!empty($property->folder_name) && !empty($property->file_name) ? ($property->folder_name . '/' . $property->file_name) : null);
+                                @endphp
+                                <img src="{{ $propertyImagePath ? assetUrl($propertyImagePath) : asset('assets/images/no-image.jpg') }}"
                                     class="card-img-top" alt="{{ $property->name }}">
                                 <span class="property-badge">{{ __('Featured') }}</span>
                             </div>
